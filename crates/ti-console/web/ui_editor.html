@@ -491,11 +491,15 @@ function roleControl(host, el) {
   const wrap = document.createElement('div');
   wrap.style.cssText = 'display:flex;gap:6px;align-items:center';
   wrap.appendChild(propSelect(host, 'role', el, S.roles.map((r) => r.role), true));
-  const btn = document.createElement('button');
-  btn.textContent = '换图';
-  btn.title = '给该角色换一张图（从 ui_manifest 资产池选，未落盘预览即时生效）';
-  btn.onclick = () => openAssetModal(el.role || '');
-  wrap.appendChild(btn);
+  // S88：换图只作用于 image 元素——list/text/panel 没有自己的 role（图来自 binding
+  // 内部按名拼装），显示「换图」按钮会误导（点了只会报"请先选资产角色"）。
+  if (el.type === 'image') {
+    const btn = document.createElement('button');
+    btn.textContent = '换图';
+    btn.title = '给该 image 换一张图（从 ui_manifest 资产池选，未落盘预览即时生效）';
+    btn.onclick = () => openAssetModal(el.role || '');
+    wrap.appendChild(btn);
+  }
   return wrap;
 }
 function openAssetModal(role) {
