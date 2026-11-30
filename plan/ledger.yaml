@@ -534,3 +534,8 @@ tasks:
   - { id: S88.3, title: "上传新图通道 + 登记资产管线", status: verified, deps: [S88.1], dod: "改动面=工具+数据| 判据=上传 PNG 落盘 + ui_manifest 登记 + 映射 role + evidence/S88.3.log", evidence: "evidence/S88.3.log", blocked_by: null, rounds: 0 }
   - { id: S88.4, title: "预览联动 + 端到端实测（换英雄形象 diff）", status: verified, deps: [S88.1,S88.2], dod: "改动面=工具+数据| 判据=选图后 iframe 真渲染变化 + native 写盘一致 + evidence/S88.4.log", evidence: "evidence/S88.4.log", blocked_by: null, rounds: 0 }
   - { id: S88.5, title: "门禁/文档/收口推送", status: verified, deps: [S88.3,S88.4], dod: "改动面=工具+文档| 判据=gate 0 failure + 三方对账 + push + evidence/S88.5.log", evidence: "evidence/S88.5.log", blocked_by: null, rounds: 0 }
+  - { id: S89.0, title: "立项：平台资源管理设计稿 + 台账登记", status: verified, deps: [], dod: "改动面=文档| 判据=设计稿含单一事实源/删除引用检查/生图协议 + evidence/S89.0.log", evidence: "evidence/S89.0.log", blocked_by: null, rounds: 0 }
+  - { id: S89.1, title: "删除端点：引用中禁删 + 文件/登记同步删除", status: verified, deps: [S89.0], dod: "改动面=工具| 判据=未引用删成功 + 引用中 400 拒删 + evidence/S89.1.log", evidence: "evidence/S89.1.log", blocked_by: null, rounds: 0 }
+  - { id: S89.2, title: "生图端点：复用 agnes_gen.py + ui_manifest 登记", status: verified, deps: [S89.0], dod: "改动面=工具| 判据=提示词生图落盘+登记 + key 缺失 400 + evidence/S89.2.log", evidence: "evidence/S89.2.log", blocked_by: null, rounds: 0 }
+  - { id: S89.3, title: "前端资产管理 UI：删除/生图操作", status: verified, deps: [S89.1,S89.2], dod: "改动面=工具+数据| 判据=平台可删/可生图 + evidence/S89.3.log", evidence: "evidence/S89.3.log", blocked_by: null, rounds: 0 }
+  - { id: S89.4, title: "门禁/文档/收口推送", status: verified, deps: [S89.3], dod: "改动面=工具+文档| 判据=gate 0 failure + 三方对账 + push + evidence/S89.4.log", evidence: "evidence/S89.4.log", blocked_by: null, rounds: 0 }

@@ -1,0 +1,4 @@
+S89.2 生图端点：复用 agnes_gen.py + ui_manifest 登记
+- POST /api/asset/generate {name,prompt,size?,ratio?}；name/size/ratio 白名单；AGNES_API_KEY 从 env/.env 读，缺失 400 如实上报
+- 实测：3 个负例（name 非法/prompt 空/已存在）全 400；正例提示词生图 14s 落盘 983KB PNG + ui_manifest 登记（只 +8 行零 churn）
+- 保序：mutate_manifest_asset（python 读原文件保留键序/缩进增删）

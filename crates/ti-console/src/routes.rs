@@ -633,6 +633,14 @@ fn handle_post(
         "/api/themes/apply" => {
             Some(crate::repo::themes::handle_themes_apply(repo_root, body, content_type, gz))
         }
+        // S89.2：AI 生图添加（agnes_gen.py + ui_manifest 保序登记）。
+        "/api/asset/generate" => {
+            Some(crate::repo::ui_components::handle_asset_generate(repo_root, body, gz))
+        }
+        // S89.1：删除资产（引用中禁删 + 文件/ui_manifest 同步移除）。
+        "/api/asset/delete" => {
+            Some(crate::repo::ui_components::handle_asset_delete(repo_root, body, gz))
+        }
         // S88.3：上传新图（PNG 二进制 → 受控写点 assets/ui/<name>.png + ui_manifest 登记）。
         "/api/ui/assets/upload" => {
             Some(crate::repo::ui_components::handle_asset_upload(repo_root, body, asset_name, gz))

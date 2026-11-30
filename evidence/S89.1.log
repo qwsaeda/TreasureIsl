@@ -1,0 +1,5 @@
+S89.1 删除端点：引用中禁删 + 文件/登记同步删除
+- POST /api/asset/delete {name}；name 白名单防穿越
+- 引用检查 3 处：asset_roles.json::roles 指向该文件的 role / components_v1.json+world_components.json 元素 role / scenes.json params.asset
+- 实测：删 index_hero_duo（被 components_v1.json index.index_hero 引用）→ 400 拒删、文件仍在；删未引用临时资产 → 文件 + ui_manifest 登记同步删除；引用中禁删 PASS
+- 保序：python 侧读原文件（保留键序/缩进）增删，零 churn（实测删除后 ui_manifest diff=0）

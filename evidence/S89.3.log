@@ -1,0 +1,5 @@
+S89.3 前端资产管理 UI：删除/生图操作
+- 资产池 tile 加「删」按钮（stopPropagation 防触发换图）+ 二次确认；modal 加「AI 生图」表单（name/prompt/size/ratio）
+- 后端生图同步部署 web/（新图立即 web_deployed=true，资产池可见可换）；删除同步删 web 副本
+- 实测 UI：140 tile + 140 删按钮 + AI 生图按钮 + 表单 + 空名校验提示，0 pageerror
+- 端到端：生图→web 部署→api/assets 标记 web_deployed=true→删除→repo+web+登记全清，零 churn

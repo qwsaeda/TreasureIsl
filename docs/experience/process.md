@@ -863,3 +863,14 @@ M-13/M-23：15 号 §2 行 36 + S56.0 台账立项（doc_numbers.py 扩项号文
 - **落地**：S88.1 扩展 apply 端点（asset_roles_json blob → 换图写点，校验 path 须在 ui_manifest 登记 + 文件存在 + role 合法，写后门禁 FAIL 回滚）；S88.2 资产选择器（387 张缩略图+搜索）；S88.3 上传端点（PNG 二进制 + name 白名单 + magic 校验 + 8MiB 例外，落盘 + ui_manifest 登记）；S88.4 预览联动（wasm 注入 assetRoles）。
 - **验证**：写点正例 write_probe=true/门禁 exit0、负例（未登记路径/部分映射/路径穿越/重复/非 PNG）全回滚；native 预览换 hero 区域 51% 变化、浏览器 v5 19% 变化、0 error；端到端上传+换图 PASS。
 - **关联**：EXP-217/218/219 同族（同一职责多处维护=漂移）；本条正面示范——先写单一事实源设计稿 + 用户拍板协议，再按协议落码，全程零"修A出B"。
+
+### EXP-221 流程：平台资源管理（删除/生图）必须同步三面——登记(ui_manifest) / 磁盘(assets/ui) / 部署(web/)，保序写入用 python 读原文件而非 Rust Value
+
+- **诉求**：用户"资源池的图片可以在平台删除，也可以生图添加"。按用户拍板：复用 agnes_gen.py 生图 + 引用中禁删。
+- **先定单一事实源再落码**：设计稿 docs/plan-s89-asset-management.md 定 5 面——资产登记(ui_manifest)/磁盘图(assets/ui)/浏览器可加载集(web/,S35 引用集)/role→图映射(asset_roles)/生图(agnes_gen.py)。用户拍板后落码，零修A出B。
+- **两处坑**：
+  ① 初次用 `canonicalize_indent2`（json.dumps indent=2）写 ui_manifest → 整文件 churn 7516 行（原文件 indent=1 + Rust serde_json::Value 按字母序重排键）。修：`mutate_manifest_asset` 让 python 读原文件（保留键序/缩进）再增删条目 → 零 churn（实测生图 +8 行、删除 diff=0）。
+  ② 生图产物只落 repo 不落 web/ → 资产池按 web_deployed 过滤后新图不可见。修：生图端点同步复制 PNG 到 web/assets/ui/（新图立即 web_deployed=true）；删除同步删 web 副本。
+- **引用检查**：删除前扫 asset_roles::roles + components/world_components 的 role + scenes.json params.asset，任一命中 400 拒删（用户拍板）。
+- **验证**：删被引用图(index_hero_duo) → 400 拒删文件仍在；删未引用 → 文件+登记+web 副本全清；生图 14s 落盘+登记(零 churn)+web 部署；UI 140 tile/删按钮/生图表单/校验提示全 PASS。
+- **关联**：EXP-220（换图先定协议）；本条同类——同一份数据(ui_manifest)多处写必须用保序 helper，不能各处 json.dumps。

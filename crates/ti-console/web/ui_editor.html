@@ -70,6 +70,7 @@
     background:#0e1018; text-align:center; font-size:11px; }
   #assetGrid .tile:hover { border-color:var(--ok); }
   #assetGrid .tile img { width:100%; height:72px; object-fit:contain; display:block; }
+  #assetGrid .tile .del { font-size:10px; padding:1px 6px; margin-top:4px; color:var(--err); }
   #assetSearch { width:100%; padding:8px; box-sizing:border-box; background:#0e1018;
     color:var(--text); border:1px solid var(--border); border-radius:6px; }
   #previewFrame { width:100%; aspect-ratio:16/9; border:1px solid var(--border);
@@ -532,6 +533,11 @@ function renderAssetGrid() {
     const label = document.createElement('div');
     label.textContent = a.name || a.file || '';
     tile.appendChild(img); tile.appendChild(label);
+    const del = document.createElement('button');
+    del.textContent = '删'; del.className = 'del';
+    del.title = '删除资产（被引用时禁删）';
+    del.onclick = (ev) => { ev.stopPropagation(); deleteAsset(a); };
+    tile.appendChild(del);
     tile.onclick = () => pickAsset(a);
     frag.appendChild(tile);
   });
@@ -562,6 +568,45 @@ async function uploadAsset(file) {
   } catch (e) {
     status('上传失败：' + e.message, 'fail');
   }
+}
+
+// S89：AI 生图 / 删除资产（平台资源管理）。
+function toggleGenForm() {
+  const f = $('genForm');
+  f.style.display = f.style.display === 'none' ? 'block' : 'none';
+}
+async function generateAsset() {
+  const name = $('genName').value.trim();
+  const prompt = $('genPrompt').value.trim();
+  if (!name || !prompt) { status('请填资产名 + 提示词', 'fail'); return; }
+  status('AI 生图中（约 15s）…');
+  try {
+    const res = await api('/api/asset/generate', { method:'POST', headers:headers(),
+      body:JSON.stringify({ name, prompt, size:$('genSize').value, ratio:$('genRatio').value, enable_write:true }) });
+    if (!res.ok) throw new Error(res.error || '生图失败');
+    status('AI 生图成功：' + res.path + '（已登记资产池；浏览器预览需重跑 build_wasm）', 'pass');
+    $('genName').value=''; $('genPrompt').value='';
+    await reloadAssets();
+  } catch (e) { status('AI 生图失败：' + e.message, 'fail'); }
+}
+async function deleteAsset(asset) {
+  if (!asset.name) return;
+  if (!confirm('确认删除资产 ' + asset.name + '？被引用时会被拒绝。')) return;
+  try {
+    const res = await api('/api/asset/delete', { method:'POST', headers:headers(),
+      body:JSON.stringify({ name:asset.name, enable_write:true }) });
+    if (!res.ok) throw new Error(res.error || '删除失败');
+    status('资产已删除：' + asset.path, 'pass');
+    await reloadAssets();
+  } catch (e) { status('删除失败：' + e.message, 'fail'); }
+}
+async function reloadAssets() {
+  try {
+    const a = await api('/api/assets');
+    const all = (a.ui_manifest && a.ui_manifest.assets) || [];
+    S.assetPool = all.filter((x) => x.web_deployed !== false);
+    renderAssetGrid();
+  } catch (e) { status('资产池刷新失败：' + e.message, 'fail'); }
 }
 
 function pickAsset(asset) {
@@ -957,7 +1002,16 @@ loadAll();
   <div class="bar" style="margin-top:10px;border-top:1px solid var(--border);padding-top:10px">
     <label style="font-size:12px">上传新图（PNG）：<input id="assetUpload" type="file" accept="image/png" style="display:none" onchange="uploadAsset(this.files[0])"></label>
     <button onclick="document.getElementById('assetUpload').click()">选文件…</button>
+    <button onclick="toggleGenForm()">AI 生图</button>
     <button onclick="closeAssetModal()">关闭</button>
+  </div>
+  <div id="genForm" style="display:none;margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:6px">
+    <div style="font-size:12px;color:var(--muted);margin-bottom:6px">AI 生图（agnes_gen.py · 需 AGNES_API_KEY）：生成后自动登记资产池，需重跑 build_wasm 才能在浏览器预览。</div>
+    <input id="genName" placeholder="资产名（小写字母/数字/下划线）" style="width:100%;margin-bottom:6px">
+    <input id="genPrompt" placeholder="提示词（画面描述，禁文字/logo）" style="width:100%;margin-bottom:6px">
+    <select id="genSize" style="margin-bottom:6px"><option>1K</option><option>2K</option><option>3K</option><option>4K</option></select>
+    <select id="genRatio" style="margin-bottom:6px"><option>1:1</option><option>4:3</option><option>16:9</option><option>9:16</option><option>21:9</option></select>
+    <button onclick="generateAsset()">生成并登记</button>
   </div>
 </div></div>
 </body>

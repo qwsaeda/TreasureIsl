@@ -1,0 +1,9 @@
+S89.4 门禁/文档/收口推送
+- gate 36 项 0 failure（34 PASS + 2 条件 SKIP），cargo fmt/clippy/workspace test/build native+wasm /
+  doccheck 0 error / doccheck2 0 error(57 项) / audit_code 0 违规 / check_ledger_reality 全绿 /
+  浏览器 e2e + playtest-loop 全过。
+- 拆分：ui_components.rs 资产端点抽到 ui_components/assets.rs（守 audit_code 900 行上限，
+  仿 world.rs 范式）；拆后端点负例回归 PASS。
+- 三方对账：check_ledger_reality 448 verified 对账通过（置 S89.4 后 449/449）。
+- 台账 449/449 verified；EXP-221 回写（资源管理三面同步 + 保序写入）。
+- 用户自己的 components_v1.json 编辑数据未纳入提交。

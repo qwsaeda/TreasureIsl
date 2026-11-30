@@ -1,0 +1,4 @@
+S89.0 立项：平台资源管理设计稿 + 台账登记
+- 用户拍板：复用 agnes_gen.py 生图 + 引用中禁删
+- 设计稿：docs/plan-s89-asset-management.md（资产登记/磁盘图/浏览器可加载集/role映射/生图 五项单一事实源 + 协议 + 验收）
+- 台账 5 条 pending
