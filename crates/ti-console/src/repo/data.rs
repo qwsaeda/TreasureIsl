@@ -150,6 +150,21 @@ pub fn assets(repo_root: &Path, sources: &RepoSources) -> Result<Value, String> 
         .map(|s| s.trim().to_owned())
         .filter(|s| !s.is_empty());
     let dist = crate::repo::dist::dist_pack_names(repo_root);
+    // S88：资产池与浏览器可加载集对齐——build_wasm.ps1 只部署引擎引用集（S35 体积标准），
+    // ui_manifest 全集 387 张中仅 108 张在 web/。给每条标 web_deployed，前端资产池只列
+    // 已部署的，杜绝选到未部署图 → 浏览器 404 → "换的那张图不见了"。
+    let mut ui = ui;
+    if let Some(assets) = ui.get_mut("assets").and_then(Value::as_array_mut) {
+        for asset in assets.iter_mut() {
+            let deployed = asset
+                .get("file")
+                .and_then(Value::as_str)
+                .is_some_and(|f| repo_root.join("web").join(f).is_file());
+            if let Some(obj) = asset.as_object_mut() {
+                obj.insert("web_deployed".into(), Value::Bool(deployed));
+            }
+        }
+    }
     Ok(json!({
         "ui_manifest": ui,
         "registry": registry,

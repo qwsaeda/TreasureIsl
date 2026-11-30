@@ -812,7 +812,10 @@ async function loadAll() {
     S.roleDirty = false;
     S.icons = roles.icons || [];
     // S88.2：资产池（ui_manifest.assets）供换图选择器。
-    S.assetPool = (assets && assets.ui_manifest && assets.ui_manifest.assets) || [];
+    // S88：资产池只列浏览器已部署的图（web/ 下存在）——build_wasm 只部署引用集，
+    // 未部署图选了会 404 → "换的那张图不见了"。旧数据无 web_deployed 字段视为可用。
+    const allAssets = (assets && assets.ui_manifest && assets.ui_manifest.assets) || [];
+    S.assetPool = allAssets.filter((a) => a.web_deployed !== false);
     S.geometryRects = components.geometry_rects || {};
     if (!S.schema.scenes[S.scene]) S.scene = Object.keys(S.schema.scenes)[0] || 'index';
     renderAll();

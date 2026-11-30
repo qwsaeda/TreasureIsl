@@ -33,3 +33,12 @@ status=「只读版面预览已加载：index · 换图 index_hero → boss_capt
 前端 doApply 轮询显示进度（上限 180s）。
 实测：换图→写盘→刷新页面，index_hero 持久化为 boss_captain.png（之前同步版刷新后
 还是旧值 = 根本没等到写盘完成），0 error。
+
+=== UX 补修 3（2026-11-30）：资产池与浏览器可加载集对齐 ===
+用户报「选图后渲染丢失：只有换的那张图不见了」。实测根因：build_wasm.ps1 按 S35
+APK 体积标准只部署引擎引用集到 web/（assets/ui 仓库 337 张 → web 108 张），
+但资产池列 ui_manifest 全集 387 张；用户选到未部署图 → 浏览器 wasm 加载 404 →
+那张图空白（其它元素正常）。这是「资产池（全集）≠ 浏览器可加载集（引用集）」的规范不统一。
+修：`data::assets()` 给每条 asset 加 `web_deployed`（检查 web/<file> 存在）；
+前端资产池只列已部署的（旧数据无字段视为可用）。实测：387 → 140 张已部署，
+抽查 3 张全 200；role_panda/boss_captain 等常用图在池内可正常换。
