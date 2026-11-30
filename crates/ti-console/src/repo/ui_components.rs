@@ -822,6 +822,67 @@ pub fn validate_http(
 
 /// `POST /api/ui/components/apply`（唯一写点 `components_v1.json`）。
 #[must_use]
+/// S88：异步换图写盘——立即返回 job id，后台线程执行 `apply_asset_roles` 取证并写状态文件。
+/// 轮询复用统一作业面 `GET /api/jobs?kind=ui_apply&id=<id>`（23 号 §6.2）。
+fn apply_asset_roles_async(repo_root: &Path, roles_val: &Value, gz: bool) -> Vec<u8> {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis();
+    let job_id = format!("ui_apply_{now}");
+    let state_path =
+        repo_root.join("evidence/console/jobs").join(format!("ui_apply-{job_id}.json"));
+    let meta = json!({
+        "id": job_id, "kind": "ui_apply", "running": true,
+        "started_ts": now / 1000,
+        "note": "S88 换图写盘（后台取证 ~15s）",
+    });
+    let _ = std::fs::create_dir_all(state_path.parent().unwrap_or(repo_root));
+    let _ = std::fs::write(&state_path, meta.to_string());
+    let root = repo_root.to_path_buf();
+    let roles = roles_val.clone();
+    let state = state_path.clone();
+    std::thread::spawn(move || {
+        let outcome =
+            apply_asset_roles(&root, &roles, &serde_json::to_vec(&roles).unwrap_or_default());
+        let mut done = meta;
+        if let Some(obj) = done.as_object_mut() {
+            match outcome {
+                Ok(result) => {
+                    let ok = result.get("ok").and_then(Value::as_bool).unwrap_or(false);
+                    obj.insert("exit_code".into(), json!(i32::from(!ok)));
+                    obj.insert("result".into(), result);
+                }
+                Err(e) => {
+                    obj.insert("exit_code".into(), json!(-1));
+                    obj.insert("error".into(), json!(e));
+                }
+            }
+            obj.insert("running".into(), json!(false));
+            obj.insert(
+                "ended_ts".into(),
+                json!(
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .unwrap_or_default()
+                        .as_secs()
+                ),
+            );
+        }
+        let _ = std::fs::write(&state, done.to_string());
+    });
+    crate::routes::json200(
+        &json!({
+            "ok": true, "id": job_id, "kind": "ui_apply",
+            "poll": format!("/api/jobs?kind=ui_apply&id={job_id}"),
+            "note": "写盘已后台启动；轮询 /api/jobs?kind=ui_apply&id=<id> 取结果",
+        }),
+        gz,
+    )
+}
+
+/// `POST /api/ui/components/apply` 写点 handler：换图（`asset_roles_json`，支持异步 job）
+/// 或组件/world schema 写盘。校验 Content-Type / 写权限 / action 白名单后分派。
 pub fn apply_http(repo_root: &Path, body: &[u8], content_type: Option<&str>, gz: bool) -> Vec<u8> {
     // S88.1：换图分支——body 带 asset_roles_json = 写 role→path 映射（UI 资料更新）；
     // 否则走原 components/world 写点。前置校验与 parse_ui_post 同口径（内容类型/写权限/action）。
@@ -853,6 +914,10 @@ pub fn apply_http(repo_root: &Path, body: &[u8], content_type: Option<&str>, gz:
             return ui_error("400: action 未登记（22 号 §4.2）", "400 Bad Request", gz);
         }
         let raw = serde_json::to_vec(&roles_val).unwrap_or_default();
+        // S88：异步 job 模式（body.async=true）——写盘取证 ~15s，不能让 UI 假死。
+        if payload.get("async").and_then(Value::as_bool) == Some(true) {
+            return apply_asset_roles_async(repo_root, &roles_val, gz);
+        }
         return match apply_asset_roles(repo_root, &roles_val, &raw) {
             Ok(v) => crate::routes::json200(&v, gz),
             Err(e) => ui_error(&e, "500 Internal Server Error", gz),

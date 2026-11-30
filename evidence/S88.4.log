@@ -24,3 +24,12 @@ S88.4 预览联动 + 端到端实测（native 路径先验）
 用户因此以为没换成。修：抽出 refreshPreview() 公共函数，pickAsset/uploadAsset 选图后
 自动 reload iframe（所见即所得）。实测：选图后不点任何按钮，画面变化 13%，
 status=「只读版面预览已加载：index · 换图 index_hero → boss_captain.png」，0 error。
+
+=== UX 补修 2（2026-11-30）：写盘异步 job + 轮询 ===
+用户报「换不了」——实测发现写盘同步执行 ~15s（FrozenSnapshot 全仓 400MB 两遍 sha256
+取证），UI 只显示「apply 写盘中…」不动，用户以为失败；偶发并发下更久。
+修：apply_http 检测 body.async=true → 立即返回 job id + poll，后台线程执行写盘并把
+结果写 evidence/console/jobs/ui_apply-<id>.json（复用统一作业面 GET /api/jobs）；
+前端 doApply 轮询显示进度（上限 180s）。
+实测：换图→写盘→刷新页面，index_hero 持久化为 boss_captain.png（之前同步版刷新后
+还是旧值 = 根本没等到写盘完成），0 error。

@@ -827,20 +827,39 @@ async function loadAll() {
 async function doApply() {
   if (S.busy || !S.schema) return;
   S.busy = true;
-  status('apply 写盘中…');
+  status('apply 提交中…');
   try {
     const body = S.roleDirty
       ? JSON.stringify({ action:'ui_components_apply', mode:S.mode, enable_write:true,
-          asset_roles_json: { schema_version:1, roles:S.rolePaths } })
+          async:true, asset_roles_json: { schema_version:1, roles:S.rolePaths } })
       : envelope('ui_components_apply', true);
     const res = await api('/api/ui/components/apply', { method:'POST', headers:headers(), body });
-    if (!res.ok) status('apply FAIL · ' + (res.errors || []).join('\n'), 'fail');
-    else {
+    if (!res.ok) { status('apply FAIL · ' + (res.errors || []).join('\n'), 'fail'); return; }
+    if (!res.poll) { // 同步返回（非换图写点）
       const check = res.world_check || res.schema_check || {};
-      status('apply PASS · 已写 ' + res.path + (S.roleDirty ? '（换图 role→path 映射）' : '（indent=2 保序）')
-        + ' · write_probe=' + res.write_probe + ' · 门禁 exit=' + check.exit_code, 'pass');
-      if (S.roleDirty && res.ok) S.roleDirty = false;
+      status('apply PASS · 已写 ' + res.path + '（indent=2 保序）· write_probe=' + res.write_probe
+        + ' · 门禁 exit=' + check.exit_code, 'pass');
+      return;
     }
+    // S88：异步 job——轮询统一作业面，显示进度（不再假死）。
+    status('apply 后台写盘中（取证约 15s）…');
+    let done = null;
+    for (let i = 0; i < 180; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      const job = await api(res.poll);
+      const state = job.state || {};
+      if (state.running === false) { done = state; break; }
+      if ((i + 1) % 5 === 0) status('apply 取证中…已等 ' + (i + 1) + 's');
+    }
+    if (!done) { status('apply 超时（180s）：' + res.poll, 'fail'); return; }
+    if (done.exit_code !== 0) {
+      status('apply FAIL（exit=' + done.exit_code + '）：' + (done.error || JSON.stringify(done.result || {})).slice(0, 200), 'fail');
+      return;
+    }
+    const result = done.result || {};
+    status('apply PASS · 已写 ' + (result.path || 'asset_roles.json') + '（换图 role→path 映射）'
+      + ' · write_probe=' + result.write_probe + ' · 门禁 exit=' + (result.schema_check || {}).exit_code, 'pass');
+    if (S.roleDirty) S.roleDirty = false;
   } catch (e) {
     status('apply FAIL：' + e.message, 'fail');
   } finally { S.busy = false; renderRaw(); }
