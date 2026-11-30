@@ -553,9 +553,8 @@ async function uploadAsset(file) {
     S.rolePaths[role] = data.path;
     S.roleDirty = true;
     closeAssetModal();
-    status('上传+换图成功（未落盘）：' + role + ' → ' + data.path
-      + '（点实时预览看效果；点写盘 apply 持久化）', 'pass');
     renderAll();
+    refreshPreview('上传并换图 ' + role + ' → ' + data.path.split('/').pop());
   } catch (e) {
     status('上传失败：' + e.message, 'fail');
   }
@@ -567,8 +566,8 @@ function pickAsset(asset) {
   S.rolePaths[role] = asset.file;
   S.roleDirty = true;
   closeAssetModal();
-  status('换图（未落盘）：' + role + ' → ' + asset.file + '（点「实时预览」看效果；点「写盘 apply」持久化）', 'pass');
   renderAll();
+  refreshPreview('换图 ' + role + ' → ' + asset.file.split('/').pop());
 }
 
 // ---- 属性面板公共控件（UI / world 共用） ----
@@ -855,26 +854,31 @@ function doExport() {
 // S87.7 浏览器实时预览：编辑器数据写入 sessionStorage → iframe 加载 wasm 游戏壳
 // → web/main.js 在 init() 前同步读全局 → wasm install_injected。用户 GPU 真渲染，
 // 所见即所得、无冷启、无需服务端出图。每次点 = iframe reload（新 wasm 实例/新 OnceLock）。
-function doPreview() {
-  if (!S.schema) return;
+// S88：刷新预览 iframe（所见即所得核心）——把当前 schema + 未落盘换图映射写入
+// sessionStorage，reload iframe 让 wasm 真 GPU 重渲染。doPreview / 选图 / 上传共用。
+function refreshPreview(note) {
+  if (!S.schema) return false;
   try {
     const payload = { scene: S.scene, mode: S.mode, schema: S.schema };
     if (S.roleDirty) payload.assetRoles = { schema_version: 1, roles: S.rolePaths };
     sessionStorage.setItem('ti_preview_inject', JSON.stringify(payload));
   } catch (e) {
     status('实时预览失败：sessionStorage 不可用 ' + e.message, 'fail');
-    return;
+    return false;
   }
   const frame = $('previewFrame');
   const stamp = Date.now();
-  frame.onload = () => status('只读版面预览已加载：' + S.scene + '（浏览器 wasm · 用户 GPU；输入已屏蔽，改数据后再次点击即刷新）', 'pass');
+  frame.onload = () => status('只读版面预览已加载：' + S.scene + ' · ' + (note || '数据已更新')
+    + '（浏览器 wasm · 用户 GPU；输入已屏蔽）', 'pass');
   frame.onerror = () => status('实时预览 iframe 加载失败', 'fail');
-  // S87.7：版本段 /web/v2/ 强制绕过浏览器旧 wasm/js 缓存（改 wasm 后 bump WEB_PREVIEW_VER）。
   const WEB_PREVIEW_VER = 5;
   frame.src = '/web/v' + WEB_PREVIEW_VER + '/index.html?scene=' + encodeURIComponent(S.scene) + '&preview=1&t=' + stamp;
   $('previewBox').style.display = 'block';
-  status('只读版面预览启动中：' + S.scene + '（首次加载 wasm 需几秒；按键/点击不生效，纯看版面）', 'pass');
+  status('只读版面预览刷新中：' + S.scene + ' · ' + (note || '') + '…', 'pass');
+  return true;
 }
+
+function doPreview() { refreshPreview('手动预览'); }
 
 // 回退对照：服务端 llvmpipe --shot 出 PNG（保留作无 GPU / 自动化取证路径）。
 async function doPreviewNative() {

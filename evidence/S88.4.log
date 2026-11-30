@@ -17,3 +17,10 @@ S88.4 预览联动 + 端到端实测（native 路径先验）
 - wasm 注入接缝支持 payload.assetRoles → install_injected.asset_roles
 - Playwright 注入 assetRoles(index_hero→role_panda.png) → iframe /web/v5/ 真渲染
 - 换图前后画面变化 19%、0 pageerror ⇒ 浏览器端换图即时生效 PASS
+
+=== UX 补修（2026-11-30）：选图后自动刷新预览 ===
+用户报「ui_editor 换不了图片」——实测链路全通（资产池 387 tile、选图 status 更新、
+预览画面变化 13%、写盘 15s 后 ok），但选完图画面**不自动变**，必须再点一次「实时预览」，
+用户因此以为没换成。修：抽出 refreshPreview() 公共函数，pickAsset/uploadAsset 选图后
+自动 reload iframe（所见即所得）。实测：选图后不点任何按钮，画面变化 13%，
+status=「只读版面预览已加载：index · 换图 index_hero → boss_captain.png」，0 error。
